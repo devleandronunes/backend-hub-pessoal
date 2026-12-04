@@ -420,17 +420,21 @@ public class SyncService
         var existingFolders = await _folderRepository.GetAllAsync();
         var existingNotes = await _noteRepository.GetAllAsync();
 
-        var pathToFolderId = await ImportFoldersAsync(workspace, existingFolders);
-        await ImportNotesAsync(workspace, existingNotes, pathToFolderId);
+        var layout = NoteFileMapper.Layout(existingNotes, existingFolders);
+
+        var pathToFolderId = await ImportFoldersAsync(workspace, existingFolders, layout);
+        await ImportNotesAsync(workspace, existingNotes, pathToFolderId, layout);
 
         await _noteRepository.SaveChangesAsync();
     }
 
     private async Task<Dictionary<string, Guid?>> ImportFoldersAsync(
-        string workspace, List<NoteFolder> existingFolders)
+        string workspace, List<NoteFolder> existingFolders, FileLayout layout)
     {
         var byParentAndName = existingFolders
             .ToDictionary(f => (f.ParentFolderId, f.Name), f => f);
+        var byParentAndSegment = existingFolders
+            .ToDictionary(f => (f.ParentFolderId, layout.FolderSegments[f.Id]), f => f);
 
         var pathToFolderId = new Dictionary<string, Guid?> { [string.Empty] = null };
         var seenFolderIds = new HashSet<Guid>();
@@ -444,7 +448,8 @@ public class SyncService
                 ? resolvedParentId
                 : null;
 
-            if (byParentAndName.TryGetValue((parentId, name), out var existingFolder))
+            if (byParentAndSegment.TryGetValue((parentId, name), out var existingFolder)
+                || byParentAndName.TryGetValue((parentId, name), out existingFolder))
             {
                 pathToFolderId[path] = existingFolder.Id;
                 seenFolderIds.Add(existingFolder.Id);
@@ -471,7 +476,10 @@ public class SyncService
     }
 
     private async Task ImportNotesAsync(
-        string workspace, List<Note> existingNotes, Dictionary<string, Guid?> pathToFolderId)
+        string workspace,
+        List<Note> existingNotes,
+        Dictionary<string, Guid?> pathToFolderId,
+        FileLayout layout)
     {
         var notesById = existingNotes.ToDictionary(n => n.Id);
         var seenNoteIds = new HashSet<Guid>();
@@ -488,7 +496,8 @@ public class SyncService
 
             if (imported.Id is { } noteId && notesById.TryGetValue(noteId, out var existingNote))
             {
-                var uniqueTitle = await ResolveUniqueTitleAsync(title, folderId, excludeId: noteId);
+                var keptTitle = layout.NoteStems[noteId] == imported.Title ? existingNote.Title : title;
+                var uniqueTitle = await ResolveUniqueTitleAsync(keptTitle, folderId, excludeId: noteId);
                 existingNote.Update(uniqueTitle, content, tags);
                 existingNote.MoveTo(folderId);
 
