@@ -17,6 +17,17 @@ public class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
     public string GitRemotePath { get; private set; } = string.Empty;
     private string _gitWorkingDirectory = string.Empty;
 
+    public void DiscardApiWorkspace()
+    {
+        if (Directory.Exists(_gitWorkingDirectory))
+        {
+            Directory.Delete(_gitWorkingDirectory, recursive: true);
+        }
+    }
+
+    public Task AdvanceApiWorkspaceWithoutImportingAsync() =>
+        RunGitAsync(_gitWorkingDirectory, "pull", "--ff-only", "origin", "main");
+
     public async Task InitializeAsync()
     {
         await _postgres.StartAsync();

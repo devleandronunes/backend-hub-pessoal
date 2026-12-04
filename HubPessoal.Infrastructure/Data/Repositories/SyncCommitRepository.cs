@@ -19,6 +19,11 @@ public class SyncCommitRepository : ISyncCommitRepository
             .Take(take)
             .ToListAsync();
 
+    public Task<SyncCommit?> GetLatestAsync() =>
+        _context.SyncCommits
+            .OrderByDescending(c => c.RecordedAt)
+            .FirstOrDefaultAsync();
+
     public Task<SyncCommit?> GetByHashAsync(string commitHash) =>
         _context.SyncCommits
             .Include(c => c.Files)
