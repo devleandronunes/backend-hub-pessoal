@@ -23,6 +23,8 @@ public class SyncServiceTests : IDisposable
 
         _noteRepository.Setup(r => r.GetAllAsync()).ReturnsAsync(new List<Note>());
         _folderRepository.Setup(r => r.GetAllAsync()).ReturnsAsync(new List<NoteFolder>());
+        _commitRepository.Setup(r => r.GetLatestAsync()).ReturnsAsync(new SyncCommit(
+            "abc123", "seed", "tester", DateTime.UtcNow, SyncDirection.Push, new List<SyncCommitFile>()));
 
         var options = Options.Create(new GitOptions
         {
@@ -112,6 +114,38 @@ public class SyncServiceTests : IDisposable
 
         Assert.StartsWith("chore(notes): sincroniza 2 alterações", plan.CommitMessage);
         Assert.Equal(2, plan.FilesChanged);
+    }
+
+    [Fact]
+    public async Task PreviewAsync_WithSyncedCommit_ResetsTheWorkspaceToItBeforeComparing()
+    {
+        SetupGit(numstat: "", nameStatus: "", incomingCommits: 1);
+
+        await _sut.PreviewAsync();
+
+        _git.Verify(g => g.RunAsync(
+            It.IsAny<string>(),
+            It.Is<string[]>(a => a.SequenceEqual(new[] { "checkout", "--force", "-B", "main", "abc123" }))));
+    }
+
+    [Fact]
+    public async Task PreviewAsync_WithNoSyncedCommitAndRemoteContentToOverwrite_Throws()
+    {
+        _commitRepository.Setup(r => r.GetLatestAsync()).ReturnsAsync((SyncCommit?)null);
+        SetupGit(numstat: "1\t1\tnotes/A.md\n", nameStatus: "M\tnotes/A.md\n", incomingCommits: 0);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _sut.PreviewAsync());
+    }
+
+    [Fact]
+    public async Task PreviewAsync_WithNoSyncedCommitAndOnlyAdditions_ReturnsLocalChanges()
+    {
+        _commitRepository.Setup(r => r.GetLatestAsync()).ReturnsAsync((SyncCommit?)null);
+        SetupGit(numstat: "1\t0\tnotes/A.md\n", nameStatus: "A\tnotes/A.md\n", incomingCommits: 0);
+
+        var plan = await _sut.PreviewAsync();
+
+        Assert.Equal(SyncState.LocalChanges, plan.State);
     }
 
     public void Dispose()

@@ -40,7 +40,9 @@ public class SyncService
     {
         var path = _options.ResolvedWorkingDirectory;
 
-        if (Directory.Exists(Path.Combine(path, ".git")))
+        var gitDirectory = Path.Combine(path, ".git");
+
+        if (Directory.Exists(gitDirectory) && !File.Exists(Path.Combine(gitDirectory, "shallow")))
         {
             var fetch = await _git.RunAsync(path, "fetch", "origin", _options.Branch);
 
@@ -61,7 +63,7 @@ public class SyncService
         Directory.CreateDirectory(parent);
 
         var clone = await _git.RunAsync(
-            parent, "clone", "--depth", "1", "--branch", _options.Branch,
+            parent, "clone", "--branch", _options.Branch,
             _options.AuthenticatedUrl, path);
 
         if (!clone.Success)
@@ -119,8 +121,20 @@ public class SyncService
         }
     }
 
+    private async Task CheckoutAsync(string workspace, string commit)
+    {
+        var checkout = await _git.RunAsync(workspace, "checkout", "--force", "-B", _options.Branch, commit);
+
+        if (!checkout.Success)
+        {
+            throw new InvalidOperationException($"git checkout failed: {Mask(checkout.StandardError)}");
+        }
+    }
+
     private async Task<SyncPlan> BuildPlanAsync(string workspace)
     {
+        var lastSync = await _commitRepository.GetLatestAsync();
+        await CheckoutAsync(workspace, lastSync?.CommitHash ?? $"origin/{_options.Branch}");
         await WriteDatabaseToWorkspaceAsync(workspace);
         await _git.RunAsync(workspace, "add", "-A");
 
@@ -131,6 +145,12 @@ public class SyncService
 
         var changes = ParseChanges(numstat.StandardOutput, nameStatus.StandardOutput);
         var incoming = int.TryParse(behind.StandardOutput.Trim(), out var count) ? count : 0;
+
+        if (lastSync is null && changes.Any(c => c.ChangeType != SyncChangeType.Added))
+        {
+            throw new InvalidOperationException(
+                "There is no synced commit to compare against and the sync would overwrite repository content.");
+        }
 
         var willPush = changes.Count > 0;
         var willPull = incoming > 0;
@@ -342,10 +362,7 @@ public class SyncService
             var head = await _git.RunAsync(workspace, "rev-parse", "HEAD");
             var hash = head.StandardOutput.Trim();
 
-            if (plan.WillPush)
-            {
-                await RecordCommitAsync(workspace, hash, plan);
-            }
+            await RecordCommitAsync(workspace, hash, plan);
 
             return new SyncOutcome(SyncApplyResult.Success, hash, null);
         }
@@ -387,8 +404,11 @@ public class SyncService
                 change.Path, change.ChangeType, noteId, content, change.Insertions, change.Deletions));
         }
 
+        var message = plan.WillPush ? plan.CommitMessage : string.Join('\n', lines.Skip(2)).Trim();
+        var direction = plan.WillPush ? SyncDirection.Push : SyncDirection.Pull;
+
         await _commitRepository.AddAsync(new SyncCommit(
-            hash, plan.CommitMessage, author, committedAt, SyncDirection.Push, files));
+            hash, message, author, committedAt, direction, files));
 
         await _commitRepository.SaveChangesAsync();
     }
