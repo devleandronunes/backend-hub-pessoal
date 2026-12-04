@@ -155,6 +155,38 @@ public class SyncFreshWorkspaceConflictTests : IClassFixture<ApiFixture>
     }
 }
 
+public class SyncCollidingNamesTests : IClassFixture<ApiFixture>
+{
+    private readonly ApiFixture _fixture;
+
+    public SyncCollidingNamesTests(ApiFixture fixture) => _fixture = fixture;
+
+    [Fact]
+    public async Task Apply_WithTitlesThatShareAFileName_KeepsBothNotesAndTheirTitles()
+    {
+        var client = await TestClientFactory.CreateAuthorizedClientAsync(_fixture);
+        await SyncSteps.CreateNoteAsync(client, "a/b", "slash");
+        await SyncSteps.CreateNoteAsync(client, "a-b", "dash");
+        await SyncSteps.SyncAsync(client);
+
+        await SyncSteps.CommitOutsideTheHubAsync(
+            _fixture,
+            notes => File.WriteAllTextAsync(Path.Combine(notes, "External.md"), "created outside the hub\n"));
+        await SyncSteps.SyncAsync(client);
+
+        var tree = await client.GetFromJsonAsync<List<Dictionary<string, object>>>("/notes/tree");
+        var names = tree!.Select(n => n["name"].ToString()).ToList();
+        Assert.Contains("a/b", names);
+        Assert.Contains("a-b", names);
+        Assert.Equal(3, names.Count);
+        Assert.Contains("slash", await SyncSteps.ReadRemoteNoteAsync(_fixture, "a-b.md"));
+
+        await SyncSteps.SyncAsync(client);
+        var plan = await SyncSteps.PreviewAsync(client);
+        Assert.Equal(nameof(SyncState.Clean), plan.State);
+    }
+}
+
 internal static class SyncSteps
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);

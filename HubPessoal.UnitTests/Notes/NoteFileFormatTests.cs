@@ -1,9 +1,30 @@
 using HubPessoal.Application.Notes;
+using HubPessoal.Domain.Entities;
 
 namespace HubPessoal.UnitTests.Notes;
 
 public class NoteFileFormatTests
 {
+    [Fact]
+    public void Materialize_WithNamesThatCollideAfterSanitizing_WritesOneFilePerNote()
+    {
+        var first = new NoteFolder("x/y", null);
+        var second = new NoteFolder("x-y", null);
+        var notes = new List<Note>
+        {
+            new("a/b", "one", null, new List<string>()),
+            new("A-B", "two", null, new List<string>()),
+            new("same", "three", first.Id, new List<string>()),
+            new("same", "four", second.Id, new List<string>()),
+        };
+
+        var files = NoteFileMapper.Materialize(notes, new List<NoteFolder> { first, second });
+
+        var paths = files.Select(f => f.Path).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        Assert.Equal(4, files.Count);
+        Assert.Equal(4, paths.Count);
+    }
+
     [Fact]
     public void Parse_RoundTripsSerializedContent()
     {
