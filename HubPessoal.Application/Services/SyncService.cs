@@ -316,7 +316,7 @@ public class SyncService
 
             if (plan.Fingerprint != fingerprint)
             {
-                return new SyncOutcome(SyncApplyResult.PlanExpired, null, "The repository changed since the preview.");
+                return new SyncOutcome(SyncApplyResult.PlanExpired, null, "O repositório mudou desde o preview.");
             }
 
             if (plan.State == SyncState.Clean)
@@ -346,7 +346,7 @@ public class SyncService
                     return new SyncOutcome(
                         SyncApplyResult.Conflict,
                         null,
-                        "Conflict between the hub and the repository. Resolve it in the repository and sync again.");
+                        "Conflito entre o hub e o repositório. Resolva no repositório e sincronize de novo.");
                 }
 
                 await ImportWorkspaceIntoDatabaseAsync(workspace);

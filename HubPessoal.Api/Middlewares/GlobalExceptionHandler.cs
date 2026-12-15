@@ -28,11 +28,11 @@ public class GlobalExceptionHandler : IExceptionHandler
         var problemDetails = new
         {
             type = "https://tools.ietf.org/html/rfc7231#section-6.6.1",
-            title = "Internal server error",
+            title = "Erro interno do servidor",
             status = StatusCodes.Status500InternalServerError,
             detail = _environment.IsDevelopment()
                 ? exception.Message
-                : "An unexpected error occurred. Try again later."
+                : "Ocorreu um erro inesperado. Tente novamente mais tarde."
 
         };
 
