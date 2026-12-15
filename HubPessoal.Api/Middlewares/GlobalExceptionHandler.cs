@@ -32,8 +32,8 @@ public class GlobalExceptionHandler : IExceptionHandler
             status = StatusCodes.Status500InternalServerError,
             detail = _environment.IsDevelopment()
                 ? exception.Message
-                : "An unexpected error occurred. Try again later."
-
+                : "An unexpected error occurred. Try again later.",
+            code = _environment.IsDevelopment() ? null : "internal_error"
         };
 
         await httpContext.Response.WriteAsJsonAsync(

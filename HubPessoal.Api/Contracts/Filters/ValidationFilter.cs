@@ -23,7 +23,9 @@ public class ValidationFilter<T> : IEndpointFilter where T : class
         var result = await validator.ValidateAsync(argument);
         if (!result.IsValid)
         {
-            return Results.ValidationProblem(result.ToDictionary());
+            return Results.ValidationProblem(
+                result.ToDictionary(),
+                extensions: new Dictionary<string, object?> { ["code"] = result.Errors[0].ErrorCode });
         }
 
         return await next(context);
