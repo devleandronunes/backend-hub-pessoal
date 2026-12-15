@@ -48,7 +48,7 @@ public class GitOptions
 
         if (missing.Count > 0)
         {
-            throw new InvalidOperationException($"Git configuration is incomplete for environment '{EnvironmentTag}'. Missing: {string.Join(", ", missing.Select(m => $"Git:{m}"))}.");
+            throw new InvalidOperationException($"Configuração do git incompleta no ambiente '{EnvironmentTag}'. Faltando: {string.Join(", ", missing.Select(m => $"Git:{m}"))}.");
         }
     }
 }

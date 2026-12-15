@@ -29,7 +29,7 @@ public class GitClient : IGitClient
         startInfo.Environment["GCM_INTERACTIVE"] = "never";
 
         using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Failed to start the git process.");
+            ?? throw new InvalidOperationException("Não foi possível iniciar o processo do git.");
 
         process.StandardInput.Close();
 
@@ -45,7 +45,7 @@ public class GitClient : IGitClient
         catch (OperationCanceledException)
         {
             process.Kill(entireProcessTree: true);
-            throw new TimeoutException($"git {string.Join(' ', arguments)} exceeded {CommandTimeout.TotalSeconds}s.");
+            throw new TimeoutException($"git {string.Join(' ', arguments)} passou de {CommandTimeout.TotalSeconds}s.");
         }
 
         return new GitResult(process.ExitCode, await outputTask, await errorTask);

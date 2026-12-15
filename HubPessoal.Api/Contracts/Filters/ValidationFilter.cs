@@ -25,6 +25,7 @@ public class ValidationFilter<T> : IEndpointFilter where T : class
         {
             return Results.ValidationProblem(
                 result.ToDictionary(),
+                title: "Um ou mais erros de validação ocorreram.",
                 extensions: new Dictionary<string, object?> { ["code"] = result.Errors[0].ErrorCode });
         }
 

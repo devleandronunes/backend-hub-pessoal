@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
@@ -21,6 +22,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+
+// Sem isto, as mensagens padrão do FluentValidation seguem a cultura do servidor.
+ValidatorOptions.Global.LanguageManager.Culture = new CultureInfo("pt-BR");
 
 var builder = WebApplication.CreateBuilder(args);
 var port = Environment.GetEnvironmentVariable("PORT");
@@ -95,7 +99,7 @@ builder.Services
             ValidAudience = builder.Configuration["Jwt:Audience"],
             IssuerSigningKey = new SymmetricSecurityKey(
                 Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]
-                    ?? throw new InvalidOperationException("Jwt:Key not configured."))),
+                    ?? throw new InvalidOperationException("Jwt:Key não configurada."))),
         };
     });
 
@@ -130,9 +134,9 @@ using (var scope = app.Services.CreateScope())
     if (!db.Users.Any())
     {
         var seedUsername = app.Configuration["Auth:SeedUsername"]
-            ?? throw new InvalidOperationException("Auth:SeedUsername not configured.");
+            ?? throw new InvalidOperationException("Auth:SeedUsername não configurado.");
         var seedPassword = app.Configuration["Auth:SeedPassword"]
-            ?? throw new InvalidOperationException("Auth:SeedPassword not configured.");
+            ?? throw new InvalidOperationException("Auth:SeedPassword não configurado.");
 
         var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
         db.Users.Add(new User(seedUsername, passwordHasher.Hash(seedPassword)));
@@ -181,9 +185,9 @@ folders.MapPost("/", async (CreateFolderRequest request, NoteFolderService folde
     return result switch
     {
         CreateFolderResult.Success => Results.Created($"/folders/{folder!.Id}", FolderResponse.FromEntity(folder)),
-        CreateFolderResult.ParentNotFound => ApiProblems.BadRequest("folder_parent_not_found", "ParentFolderId does not exist."),
-        CreateFolderResult.DuplicateName => ApiProblems.Conflict("folder_name_taken", "A folder with this name already exists in the same parent."),
-        _ => Results.Problem()
+        CreateFolderResult.ParentNotFound => ApiProblems.BadRequest("folder_parent_not_found", "ParentFolderId não existe."),
+        CreateFolderResult.DuplicateName => ApiProblems.Conflict("folder_name_taken", "Já existe uma pasta com esse nome na mesma pasta."),
+        _ => ApiProblems.ServerError()
     };
 }).AddEndpointFilter<ValidationFilter<CreateFolderRequest>>().WithSummary("Cria uma nova pasta.");
 
@@ -194,8 +198,8 @@ folders.MapPut("/{id:guid}", async (Guid id, RenameFolderRequest request, NoteFo
     {
         RenameFolderResult.Success => Results.Ok(FolderResponse.FromEntity(folder!)),
         RenameFolderResult.NotFound => Results.NotFound(),
-        RenameFolderResult.DuplicateName => ApiProblems.Conflict("folder_name_taken", "A folder with this name already exists in the same parent."),
-        _ => Results.Problem()
+        RenameFolderResult.DuplicateName => ApiProblems.Conflict("folder_name_taken", "Já existe uma pasta com esse nome na mesma pasta."),
+        _ => ApiProblems.ServerError()
     };
 }).AddEndpointFilter<ValidationFilter<RenameFolderRequest>>().WithSummary("Renomeia uma pasta.");
 
@@ -206,10 +210,10 @@ folders.MapPatch("/{id:guid}/move", async (Guid id, MoveFolderRequest request, N
     {
         MoveFolderResult.Success => Results.NoContent(),
         MoveFolderResult.NotFound => Results.NotFound(),
-        MoveFolderResult.ParentNotFound => ApiProblems.BadRequest("folder_parent_not_found", "ParentFolderId does not exist."),
-        MoveFolderResult.InvalidParent => ApiProblems.Conflict("folder_invalid_parent", "Cannot move a folder into itself or one of its own descendants."),
-        MoveFolderResult.DuplicateName => ApiProblems.Conflict("folder_name_taken_in_target", "A folder with this name already exists in the target parent."),
-        _ => Results.Problem()
+        MoveFolderResult.ParentNotFound => ApiProblems.BadRequest("folder_parent_not_found", "ParentFolderId não existe."),
+        MoveFolderResult.InvalidParent => ApiProblems.Conflict("folder_invalid_parent", "Não é possível mover uma pasta para dentro dela mesma ou de uma subpasta."),
+        MoveFolderResult.DuplicateName => ApiProblems.Conflict("folder_name_taken_in_target", "Já existe uma pasta com esse nome na pasta de destino."),
+        _ => ApiProblems.ServerError()
     };
 }).AddEndpointFilter<ValidationFilter<MoveFolderRequest>>().WithSummary("Move uma pasta para outro pai (ou para a raiz).");
 
@@ -220,8 +224,8 @@ folders.MapDelete("/{id:guid}", async (Guid id, NoteFolderService folderService)
     {
         DeleteFolderResult.Success => Results.NoContent(),
         DeleteFolderResult.NotFound => Results.NotFound(),
-        DeleteFolderResult.NotEmpty => ApiProblems.Conflict("folder_not_empty", "Folder is not empty. Move or delete its contents first."),
-        _ => Results.Problem()
+        DeleteFolderResult.NotEmpty => ApiProblems.Conflict("folder_not_empty", "A pasta não está vazia. Mova ou apague o conteúdo antes."),
+        _ => ApiProblems.ServerError()
     };
 }).WithSummary("Remove uma pasta vazia.");
 
@@ -251,9 +255,9 @@ notes.MapPost("/", async (CreateNoteRequest request, NoteService noteService) =>
     return result switch
     {
         CreateNoteResult.Success => Results.Created($"/notes/{note!.Id}", NoteResponse.FromEntity(note)),
-        CreateNoteResult.FolderNotFound => ApiProblems.BadRequest("note_folder_not_found", "FolderId does not exist."),
-        CreateNoteResult.DuplicateTitle => ApiProblems.Conflict("note_title_taken", "A note with this title already exists in the same folder."),
-        _ => Results.Problem()
+        CreateNoteResult.FolderNotFound => ApiProblems.BadRequest("note_folder_not_found", "FolderId não existe."),
+        CreateNoteResult.DuplicateTitle => ApiProblems.Conflict("note_title_taken", "Já existe uma nota com esse título na mesma pasta."),
+        _ => ApiProblems.ServerError()
     };
 }).AddEndpointFilter<ValidationFilter<CreateNoteRequest>>().WithSummary("Cria uma nova nota.");
 
@@ -264,8 +268,8 @@ notes.MapPut("/{id:guid}", async (Guid id, UpdateNoteRequest request, NoteServic
     {
         UpdateNoteResult.Success => Results.Ok(NoteResponse.FromEntity(note!)),
         UpdateNoteResult.NotFound => Results.NotFound(),
-        UpdateNoteResult.DuplicateTitle => ApiProblems.Conflict("note_title_taken", "A note with this title already exists in the same folder."),
-        _ => Results.Problem()
+        UpdateNoteResult.DuplicateTitle => ApiProblems.Conflict("note_title_taken", "Já existe uma nota com esse título na mesma pasta."),
+        _ => ApiProblems.ServerError()
     };
 }).AddEndpointFilter<ValidationFilter<UpdateNoteRequest>>().WithSummary("Atualiza título, conteúdo e tags de uma nota.");
 
@@ -276,9 +280,9 @@ notes.MapPatch("/{id:guid}/move", async (Guid id, MoveNoteRequest request, NoteS
     {
         MoveNoteResult.Success => Results.NoContent(),
         MoveNoteResult.NotFound => Results.NotFound(),
-        MoveNoteResult.FolderNotFound => ApiProblems.BadRequest("note_folder_not_found", "FolderId does not exist."),
-        MoveNoteResult.DuplicateTitle => ApiProblems.Conflict("note_title_taken_in_target", "A note with this title already exists in the target folder."),
-        _ => Results.Problem()
+        MoveNoteResult.FolderNotFound => ApiProblems.BadRequest("note_folder_not_found", "FolderId não existe."),
+        MoveNoteResult.DuplicateTitle => ApiProblems.Conflict("note_title_taken_in_target", "Já existe uma nota com esse título na pasta de destino."),
+        _ => ApiProblems.ServerError()
     };
 }).WithSummary("Move uma nota para outra pasta (ou para a raiz).");
 
@@ -339,8 +343,8 @@ sync.MapPost("/apply", async (ApplySyncRequest request, SyncService syncService)
             new ApplySyncErrorResponse("PlanExpired", outcome.Detail ?? string.Empty)),
         SyncApplyResult.Conflict => Results.Conflict(
             new ApplySyncErrorResponse("Conflict", outcome.Detail ?? string.Empty)),
-        SyncApplyResult.GitFailure => Results.Problem(outcome.Detail),
-        _ => Results.Problem()
+        SyncApplyResult.GitFailure => ApiProblems.ServerError(outcome.Detail),
+        _ => ApiProblems.ServerError()
     };
 }).WithSummary("Aplica a sincronização: commit, pull e push no repositório de notas.");
 

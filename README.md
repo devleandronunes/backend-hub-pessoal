@@ -51,10 +51,6 @@ HubPessoal.Api             → minimal APIs, contratos HTTP, autenticação, Swa
 - **Notas e pastas em árvore** — criar, renomear, mover (com bloqueio de ciclo), fixar, duplicar, exportar `.md`, apagar (bloqueado se a pasta não estiver vazia).
 - **Sincronização com git** — pré-visualizar o que mudou (`/sync/preview`), aplicar (`/sync/apply`, commit + pull + push), consultar histórico de commits (`/sync/history`). Sempre explícito: nada sincroniza sozinho em segundo plano.
 
-## Idioma das respostas
-
-As mensagens da API e as mensagens de commit geradas pelo sync são em **en-US**. Os erros de validação e de regra de negócio levam um campo `code` no `ProblemDetails` (ex.: `note_title_taken`), que o frontend usa para traduzir a mensagem.
-
 ## Fluxo do sistema — Notes
 
 O Postgres é a cópia de trabalho (o que a UI lê e escreve o tempo todo); o repositório git é o histórico de verdade. Os dois só se encontram quando alguém aciona o sync — nunca automaticamente.
@@ -151,3 +147,7 @@ Com a API em desenvolvimento, o Swagger fica em [`http://localhost:5208/swagger`
 ---
 
 <p align="center"><sub>Versão do módulo em <code>version.config</code>. Documentação de arquitetura e decisões de projeto vivem fora deste repositório.</sub></p>
+
+## Códigos de erro
+
+As respostas são em pt-BR. Os erros (ProblemDetails) trazem também um `code` estável, que o frontend usa para mostrar a mensagem no idioma escolhido.

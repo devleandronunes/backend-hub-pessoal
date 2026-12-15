@@ -138,7 +138,7 @@ public class NotesEndpointsTests : IClassFixture<ApiFixture>
 
         Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
         var problem = await second.Content.ReadFromJsonAsync<Dictionary<string, object>>();
-        Assert.Equal("A note with this title already exists in the same folder.", problem!["detail"].ToString());
+        Assert.Equal("Já existe uma nota com esse título na mesma pasta.", problem!["detail"].ToString());
         // O frontend traduz a mensagem a partir deste código.
         Assert.Equal("note_title_taken", problem["code"].ToString());
     }
