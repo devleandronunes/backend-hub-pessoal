@@ -20,7 +20,7 @@ public class GlobalExceptionHandler : IExceptionHandler
         Exception exception,
         CancellationToken cancellationToken)
     {
-        _logger.LogError(exception, "Unhandled error: {Message}", exception.Message);
+        _logger.LogError(exception, "Erro não tratado: {Message}", exception.Message);
 
         httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;
         httpContext.Response.ContentType = "application/problem+json";
@@ -28,11 +28,11 @@ public class GlobalExceptionHandler : IExceptionHandler
         var problemDetails = new
         {
             type = "https://tools.ietf.org/html/rfc7231#section-6.6.1",
-            title = "Internal server error",
+            title = "Erro interno do servidor",
             status = StatusCodes.Status500InternalServerError,
             detail = _environment.IsDevelopment()
                 ? exception.Message
-                : "An unexpected error occurred. Try again later."
+                : "Ocorreu um erro inesperado. Tente novamente mais tarde."
 
         };
 

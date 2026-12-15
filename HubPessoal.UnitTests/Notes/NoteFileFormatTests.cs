@@ -12,10 +12,10 @@ public class NoteFileFormatTests
         var second = new NoteFolder("x-y", null);
         var notes = new List<Note>
         {
-            new("a/b", "one", null, new List<string>()),
-            new("A-B", "two", null, new List<string>()),
-            new("same", "three", first.Id, new List<string>()),
-            new("same", "four", second.Id, new List<string>()),
+            new("a/b", "um", null, new List<string>()),
+            new("A-B", "dois", null, new List<string>()),
+            new("mesma", "três", first.Id, new List<string>()),
+            new("mesma", "quatro", second.Id, new List<string>()),
         };
 
         var files = NoteFileMapper.Materialize(notes, new List<NoteFolder> { first, second });

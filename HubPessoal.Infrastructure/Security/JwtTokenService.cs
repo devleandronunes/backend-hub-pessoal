@@ -20,7 +20,7 @@ public class JwtTokenService : ITokenService
     public string GenerateToken(User user)
     {
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration
-            ["Jwt:Key"] ?? throw new InvalidOperationException("Jwt:Key not configurade.")));
+            ["Jwt:Key"] ?? throw new InvalidOperationException("Jwt:Key não configurada.")));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
         var claims = new[]

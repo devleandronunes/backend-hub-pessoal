@@ -10,6 +10,6 @@ public class UpdateNoteRequestValidator : AbstractValidator<UpdateNoteRequest>
         RuleFor(x => x.ResolveContent())
             .NotNull()
             .OverridePropertyName("Content")
-            .WithMessage("Content must be sent as plain text or valid Base64.");
+            .WithMessage("O conteúdo deve ser enviado como texto puro ou Base64 válido.");
     }
 }
