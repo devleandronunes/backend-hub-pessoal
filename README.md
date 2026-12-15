@@ -147,3 +147,7 @@ Com a API em desenvolvimento, o Swagger fica em [`http://localhost:5208/swagger`
 ---
 
 <p align="center"><sub>Versão do módulo em <code>version.config</code>. Documentação de arquitetura e decisões de projeto vivem fora deste repositório.</sub></p>
+
+## Códigos de erro
+
+As respostas são em pt-BR. Os erros (ProblemDetails) trazem também um `code` estável, que o frontend usa para mostrar a mensagem no idioma escolhido.
