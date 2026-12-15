@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
@@ -21,6 +22,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+
+// Sem isto, as mensagens padrão do FluentValidation seguem a cultura do servidor.
+ValidatorOptions.Global.LanguageManager.Culture = new CultureInfo("en-US");
 
 var builder = WebApplication.CreateBuilder(args);
 var port = Environment.GetEnvironmentVariable("PORT");
@@ -46,7 +50,7 @@ builder.Services.AddSwaggerGen(options =>
         Scheme = "bearer",
         BearerFormat = "JWT",
         In = ParameterLocation.Header,
-        Description = "Cole apenas o token retornado por /auth/login (sem o prefixo \"Bearer \")."
+        Description = "Paste only the token returned by /auth/login (without the \"Bearer \" prefix)."
     });
 
     options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
@@ -155,13 +159,13 @@ app.MapPost("/auth/login", async (LoginRequest request, AuthService authService)
     return token is null
         ? Results.Unauthorized()
         : Results.Ok(new LoginResponse(token));
-}).WithSummary("Autentica um usuário e retorna um token JWT.");
+}).WithSummary("Authenticates a user and returns a JWT.");
 
 app.MapGet("auth/me", (ClaimsPrincipal user) =>
 {
     var username = user.FindFirstValue(JwtRegisteredClaimNames.UniqueName);
     return Results.Ok(new { username });
-}).RequireAuthorization().WithSummary("Retorna o usuário autenticado atual.");
+}).RequireAuthorization().WithSummary("Returns the current authenticated user.");
 // app.MapGet("/erro-teste", () =>
 // {
 //     throw new InvalidOperationException("Erro de teste do middleware.");
@@ -173,7 +177,7 @@ folders.MapGet("/", async (NoteFolderService folderService) =>
 {
     var allFolders = await folderService.GetAllAsync();
     return Results.Ok(allFolders.Select(FolderResponse.FromEntity));
-}).WithSummary("Lista todas as pastas.");
+}).WithSummary("Lists all folders.");
 
 folders.MapPost("/", async (CreateFolderRequest request, NoteFolderService folderService) =>
 {
@@ -185,7 +189,7 @@ folders.MapPost("/", async (CreateFolderRequest request, NoteFolderService folde
         CreateFolderResult.DuplicateName => ApiProblems.Conflict("A folder with this name already exists in the same parent."),
         _ => Results.Problem()
     };
-}).AddEndpointFilter<ValidationFilter<CreateFolderRequest>>().WithSummary("Cria uma nova pasta.");
+}).AddEndpointFilter<ValidationFilter<CreateFolderRequest>>().WithSummary("Creates a folder.");
 
 folders.MapPut("/{id:guid}", async (Guid id, RenameFolderRequest request, NoteFolderService folderService) =>
 {
@@ -197,7 +201,7 @@ folders.MapPut("/{id:guid}", async (Guid id, RenameFolderRequest request, NoteFo
         RenameFolderResult.DuplicateName => ApiProblems.Conflict("A folder with this name already exists in the same parent."),
         _ => Results.Problem()
     };
-}).AddEndpointFilter<ValidationFilter<RenameFolderRequest>>().WithSummary("Renomeia uma pasta.");
+}).AddEndpointFilter<ValidationFilter<RenameFolderRequest>>().WithSummary("Renames a folder.");
 
 folders.MapPatch("/{id:guid}/move", async (Guid id, MoveFolderRequest request, NoteFolderService folderService) =>
 {
@@ -211,7 +215,7 @@ folders.MapPatch("/{id:guid}/move", async (Guid id, MoveFolderRequest request, N
         MoveFolderResult.DuplicateName => ApiProblems.Conflict("A folder with this name already exists in the target parent."),
         _ => Results.Problem()
     };
-}).AddEndpointFilter<ValidationFilter<MoveFolderRequest>>().WithSummary("Move uma pasta para outro pai (ou para a raiz).");
+}).AddEndpointFilter<ValidationFilter<MoveFolderRequest>>().WithSummary("Moves a folder to another parent (or to the root).");
 
 folders.MapDelete("/{id:guid}", async (Guid id, NoteFolderService folderService) =>
 {
@@ -223,7 +227,7 @@ folders.MapDelete("/{id:guid}", async (Guid id, NoteFolderService folderService)
         DeleteFolderResult.NotEmpty => ApiProblems.Conflict("Folder is not empty. Move or delete its contents first."),
         _ => Results.Problem()
     };
-}).WithSummary("Remove uma pasta vazia.");
+}).WithSummary("Deletes an empty folder.");
 
 var notes = app.MapGroup("/notes").RequireAuthorization();
 
@@ -231,19 +235,19 @@ notes.MapGet("/", async (NoteService noteService) =>
 {
     var allNotes = await noteService.GetAllAsync();
     return Results.Ok(allNotes.Select(NoteResponse.FromEntity));
-}).WithSummary("Lista todas as notas.");
+}).WithSummary("Lists all notes.");
 
 notes.MapGet("tree", async (NoteService noteService) =>
 {
     var tree = await noteService.GetTreeAsync();
     return Results.Ok(tree);
-}).WithSummary("Retorna a árvore de pastas e notas.");
+}).WithSummary("Returns the tree of folders and notes.");
 
 notes.MapGet("/{id:guid}", async (Guid id, NoteService noteService) =>
 {
     var note = await noteService.GetByIdAsync(id);
     return note is null ? Results.NotFound() : Results.Ok(NoteResponse.FromEntity(note));
-}).WithSummary("Retorna uma nota pelo id.");
+}).WithSummary("Returns a note by id.");
 
 notes.MapPost("/", async (CreateNoteRequest request, NoteService noteService) =>
 {
@@ -255,7 +259,7 @@ notes.MapPost("/", async (CreateNoteRequest request, NoteService noteService) =>
         CreateNoteResult.DuplicateTitle => ApiProblems.Conflict("A note with this title already exists in the same folder."),
         _ => Results.Problem()
     };
-}).AddEndpointFilter<ValidationFilter<CreateNoteRequest>>().WithSummary("Cria uma nova nota.");
+}).AddEndpointFilter<ValidationFilter<CreateNoteRequest>>().WithSummary("Creates a note.");
 
 notes.MapPut("/{id:guid}", async (Guid id, UpdateNoteRequest request, NoteService noteService) =>
 {
@@ -267,7 +271,7 @@ notes.MapPut("/{id:guid}", async (Guid id, UpdateNoteRequest request, NoteServic
         UpdateNoteResult.DuplicateTitle => ApiProblems.Conflict("A note with this title already exists in the same folder."),
         _ => Results.Problem()
     };
-}).AddEndpointFilter<ValidationFilter<UpdateNoteRequest>>().WithSummary("Atualiza título, conteúdo e tags de uma nota.");
+}).AddEndpointFilter<ValidationFilter<UpdateNoteRequest>>().WithSummary("Updates the title, content and tags of a note.");
 
 notes.MapPatch("/{id:guid}/move", async (Guid id, MoveNoteRequest request, NoteService noteService) =>
 {
@@ -280,25 +284,25 @@ notes.MapPatch("/{id:guid}/move", async (Guid id, MoveNoteRequest request, NoteS
         MoveNoteResult.DuplicateTitle => ApiProblems.Conflict("A note with this title already exists in the target folder."),
         _ => Results.Problem()
     };
-}).WithSummary("Move uma nota para outra pasta (ou para a raiz).");
+}).WithSummary("Moves a note to another folder (or to the root).");
 
 notes.MapDelete("/{id:guid}", async (Guid id, NoteService noteService) =>
 {
     var deleted = await noteService.DeleteAsync(id);
     return deleted ? Results.NoContent() : Results.NotFound();
-}).WithSummary("Remove uma nota.");
+}).WithSummary("Deletes a note.");
 
 notes.MapPatch("/{id:guid}/pin", async (Guid id, NoteService noteService) =>
 {
     var note = await noteService.TogglePinAsync(id);
     return note is null ? Results.NotFound() : Results.Ok(NoteResponse.FromEntity(note));
-}).WithSummary("Fixa ou desafixa uma nota.");
+}).WithSummary("Pins or unpins a note.");
 
 notes.MapPost("/{id:guid}/duplicate", async (Guid id, NoteService noteService) =>
 {
     var copy = await noteService.DuplicateAsync(id);
     return copy is null ? Results.NotFound() : Results.Created($"/notes/{copy.Id}", NoteResponse.FromEntity(copy));
-}).WithSummary("Duplica uma nota.");
+}).WithSummary("Duplicates a note.");
 
 notes.MapGet("/{id:guid}/export", async (Guid id, NoteService noteService) =>
 {
@@ -310,7 +314,7 @@ notes.MapGet("/{id:guid}/export", async (Guid id, NoteService noteService) =>
 
     var bytes = System.Text.Encoding.UTF8.GetBytes(note.Content);
     return Results.File(bytes, "text/markdown", $"{note.Title}.md");
-}).WithSummary("Exporta uma nota como arquivo .md.");
+}).WithSummary("Exports a note as a .md file.");
 
 var sync = app.MapGroup("/sync").RequireAuthorization();
 
@@ -319,13 +323,13 @@ sync.MapGet("/status", async (SyncService syncService) =>
     var plan = await syncService.PreviewAsync();
     return Results.Ok(new SyncStatusResponse(
         plan.State.ToString(), plan.FilesChanged, plan.IncomingCommits));
-}).WithSummary("Retorna um resumo rápido do estado de sincronização.");
+}).WithSummary("Returns a quick summary of the sync state.");
 
 sync.MapPost("/preview", async (SyncService syncService) =>
 {
     var plan = await syncService.PreviewAsync();
     return Results.Ok(SyncPlanResponse.FromPlan(plan));
-}).WithSummary("Calcula o plano de sincronização (o que seria enviado/recebido).");
+}).WithSummary("Computes the sync plan (what would be pushed and pulled).");
 
 sync.MapPost("/apply", async (ApplySyncRequest request, SyncService syncService) =>
 {
@@ -342,7 +346,7 @@ sync.MapPost("/apply", async (ApplySyncRequest request, SyncService syncService)
         SyncApplyResult.GitFailure => Results.Problem(outcome.Detail),
         _ => Results.Problem()
     };
-}).WithSummary("Aplica a sincronização: commit, pull e push no repositório de notas.");
+}).WithSummary("Applies the sync: commit, pull and push on the notes repository.");
 
 sync.MapGet("/history", async (ISyncCommitRepository commitRepository) =>
 {
@@ -350,13 +354,13 @@ sync.MapGet("/history", async (ISyncCommitRepository commitRepository) =>
 
     return Results.Ok(commits.Select(c => new SyncCommitSummaryResponse(
         c.CommitHash, c.Message, c.CommittedAt, c.FilesChanged, c.Insertions, c.Deletions)));
-}).WithSummary("Lista os commits de sincronização mais recentes.");
+}).WithSummary("Lists the latest sync commits.");
 
 sync.MapGet("/history/{hash}", async (string hash, ISyncCommitRepository commitRepository) =>
 {
     var commit = await commitRepository.GetByHashAsync(hash);
     return commit is null ? Results.NotFound() : Results.Ok(SyncCommitDetailResponse.FromEntity(commit));
-}).WithSummary("Retorna o detalhe de um commit de sincronização, incluindo os arquivos alterados.");
+}).WithSummary("Returns the details of a sync commit, including the changed files.");
 
 app.Run();
 

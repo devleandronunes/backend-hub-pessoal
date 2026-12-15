@@ -65,7 +65,7 @@ public class SyncServiceTests : IDisposable
         Assert.Equal(SyncState.LocalChanges, plan.State);
         Assert.True(plan.WillPush);
         Assert.False(plan.WillPull);
-        Assert.Equal("feat(note): cria \"Nova\"", plan.CommitMessage);
+        Assert.Equal("feat(note): add \"Nova\"", plan.CommitMessage);
     }
 
     [Fact]
@@ -112,7 +112,7 @@ public class SyncServiceTests : IDisposable
 
         var plan = await _sut.PreviewAsync();
 
-        Assert.StartsWith("chore(notes): sincroniza 2 alterações", plan.CommitMessage);
+        Assert.StartsWith("chore(notes): sync 2 changes", plan.CommitMessage);
         Assert.Equal(2, plan.FilesChanged);
     }
 

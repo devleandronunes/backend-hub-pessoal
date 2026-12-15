@@ -216,24 +216,24 @@ public class SyncService
 
             return change.ChangeType switch
             {
-                SyncChangeType.Added => $"feat(note): cria \"{title}\"",
+                SyncChangeType.Added => $"feat(note): add \"{title}\"",
                 SyncChangeType.Deleted => $"chore(note): remove \"{title}\"",
                 SyncChangeType.Renamed => $"refactor(note): move \"{title}\"",
-                _ => $"docs(note): edita \"{title}\""
+                _ => $"docs(note): edit \"{title}\""
             };
         }
 
         var body = new StringBuilder();
-        body.Append("chore(notes): sincroniza ").Append(changes.Count).Append(" alterações\n");
+        body.Append("chore(notes): sync ").Append(changes.Count).Append(" changes\n");
 
         foreach (var change in changes.OrderBy(c => c.Path))
         {
             var verb = change.ChangeType switch
             {
-                SyncChangeType.Added => "cria",
+                SyncChangeType.Added => "add",
                 SyncChangeType.Deleted => "remove",
                 SyncChangeType.Renamed => "move",
-                _ => "edita"
+                _ => "edit"
             };
 
             body.Append("\n- ").Append(verb).Append(' ').Append(change.Path);
@@ -316,7 +316,7 @@ public class SyncService
 
             if (plan.Fingerprint != fingerprint)
             {
-                return new SyncOutcome(SyncApplyResult.PlanExpired, null, "O repositório mudou desde o preview.");
+                return new SyncOutcome(SyncApplyResult.PlanExpired, null, "The repository changed since the preview.");
             }
 
             if (plan.State == SyncState.Clean)
@@ -346,7 +346,7 @@ public class SyncService
                     return new SyncOutcome(
                         SyncApplyResult.Conflict,
                         null,
-                        "Conflito entre o hub e o repositório. Resolva no repositório e sincronize de novo.");
+                        "Conflict between the hub and the repository. Resolve it in the repository and sync again.");
                 }
 
                 await ImportWorkspaceIntoDatabaseAsync(workspace);
