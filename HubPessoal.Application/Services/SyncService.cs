@@ -68,7 +68,7 @@ public class SyncService
 
         if (!clone.Success)
         {
-            throw new InvalidOperationException($"git clone failed: {Mask(clone.StandardError)}");
+            throw new InvalidOperationException($"Falha no git clone: {Mask(clone.StandardError)}");
         }
 
         await _git.RunAsync(path, "config", "user.name", _options.AuthorName);
@@ -127,7 +127,7 @@ public class SyncService
 
         if (!checkout.Success)
         {
-            throw new InvalidOperationException($"git checkout failed: {Mask(checkout.StandardError)}");
+            throw new InvalidOperationException($"Falha no git checkout: {Mask(checkout.StandardError)}");
         }
     }
 
@@ -149,7 +149,7 @@ public class SyncService
         if (lastSync is null && changes.Any(c => c.ChangeType != SyncChangeType.Added))
         {
             throw new InvalidOperationException(
-                "There is no synced commit to compare against and the sync would overwrite repository content.");
+                "Não há commit sincronizado para comparar, e o sync sobrescreveria conteúdo do repositório.");
         }
 
         var willPush = changes.Count > 0;

@@ -17,7 +17,7 @@ public static class DependencyInjection
     {
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException(
-                "Connection string 'DefaultConnection' not found.");
+                "Connection string 'DefaultConnection' não encontrada.");
 
         services.AddDbContext<AppDbContext>(options =>
             options.UseNpgsql(connectionString));

@@ -99,7 +99,7 @@ builder.Services
             ValidAudience = builder.Configuration["Jwt:Audience"],
             IssuerSigningKey = new SymmetricSecurityKey(
                 Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]
-                    ?? throw new InvalidOperationException("Jwt:Key not configured."))),
+                    ?? throw new InvalidOperationException("Jwt:Key não configurada."))),
         };
     });
 
@@ -134,9 +134,9 @@ using (var scope = app.Services.CreateScope())
     if (!db.Users.Any())
     {
         var seedUsername = app.Configuration["Auth:SeedUsername"]
-            ?? throw new InvalidOperationException("Auth:SeedUsername not configured.");
+            ?? throw new InvalidOperationException("Auth:SeedUsername não configurado.");
         var seedPassword = app.Configuration["Auth:SeedPassword"]
-            ?? throw new InvalidOperationException("Auth:SeedPassword not configured.");
+            ?? throw new InvalidOperationException("Auth:SeedPassword não configurado.");
 
         var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
         db.Users.Add(new User(seedUsername, passwordHasher.Hash(seedPassword)));
