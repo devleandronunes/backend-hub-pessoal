@@ -16,13 +16,13 @@ public class SyncFreshWorkspaceTests : IClassFixture<ApiFixture>
     public async Task Apply_AfterWorkspaceIsRecreated_KeepsExternalCommitsAndImportsThem()
     {
         var client = await TestClientFactory.CreateAuthorizedClientAsync(_fixture);
-        await SyncSteps.CreateNoteAsync(client, "Plan", "linha original");
+        await SyncSteps.CreateNoteAsync(client, "Plano", "linha original");
         await SyncSteps.SyncAsync(client);
 
         await SyncSteps.CommitOutsideTheHubAsync(_fixture, async notes =>
         {
-            await File.AppendAllTextAsync(Path.Combine(notes, "Plan.md"), "linha externa\n");
-            await File.WriteAllTextAsync(Path.Combine(notes, "External.md"), "criada fora do hub\n");
+            await File.AppendAllTextAsync(Path.Combine(notes, "Plano.md"), "linha externa\n");
+            await File.WriteAllTextAsync(Path.Combine(notes, "Externa.md"), "criada fora do hub\n");
         });
         _fixture.DiscardApiWorkspace();
 
@@ -30,20 +30,20 @@ public class SyncFreshWorkspaceTests : IClassFixture<ApiFixture>
 
         Assert.Equal(nameof(SyncState.RemoteChanges), plan.State);
         Assert.False(plan.WillPush);
-        Assert.Contains("linha externa", await SyncSteps.ReadRemoteNoteAsync(_fixture, "Plan.md"));
-        Assert.NotNull(await SyncSteps.ReadRemoteNoteAsync(_fixture, "External.md"));
+        Assert.Contains("linha externa", await SyncSteps.ReadRemoteNoteAsync(_fixture, "Plano.md"));
+        Assert.NotNull(await SyncSteps.ReadRemoteNoteAsync(_fixture, "Externa.md"));
 
         var tree = await client.GetFromJsonAsync<List<Dictionary<string, object>>>("/notes/tree");
-        Assert.Contains(tree!, n => n["name"].ToString() == "External");
+        Assert.Contains(tree!, n => n["name"].ToString() == "Externa");
 
         await SyncSteps.CommitOutsideTheHubAsync(
             _fixture,
-            notes => File.AppendAllTextAsync(Path.Combine(notes, "Plan.md"), "segunda linha externa\n"));
+            notes => File.AppendAllTextAsync(Path.Combine(notes, "Plano.md"), "segunda linha externa\n"));
         _fixture.DiscardApiWorkspace();
 
         await SyncSteps.SyncAsync(client);
 
-        Assert.Contains("segunda linha externa", await SyncSteps.ReadRemoteNoteAsync(_fixture, "Plan.md"));
+        Assert.Contains("segunda linha externa", await SyncSteps.ReadRemoteNoteAsync(_fixture, "Plano.md"));
     }
 }
 
@@ -62,15 +62,15 @@ public class SyncFreshWorkspaceDivergedTests : IClassFixture<ApiFixture>
 
         await SyncSteps.CommitOutsideTheHubAsync(
             _fixture,
-            notes => File.WriteAllTextAsync(Path.Combine(notes, "Remote only.md"), "criada fora do hub\n"));
-        await SyncSteps.CreateNoteAsync(client, "Hub only", "conteúdo");
+            notes => File.WriteAllTextAsync(Path.Combine(notes, "Só remota.md"), "criada fora do hub\n"));
+        await SyncSteps.CreateNoteAsync(client, "Só no hub", "conteúdo");
         _fixture.DiscardApiWorkspace();
 
         var plan = await SyncSteps.SyncAsync(client);
 
         Assert.Equal(nameof(SyncState.Diverged), plan.State);
-        Assert.NotNull(await SyncSteps.ReadRemoteNoteAsync(_fixture, "Remote only.md"));
-        Assert.NotNull(await SyncSteps.ReadRemoteNoteAsync(_fixture, "Hub only.md"));
+        Assert.NotNull(await SyncSteps.ReadRemoteNoteAsync(_fixture, "Só remota.md"));
+        Assert.NotNull(await SyncSteps.ReadRemoteNoteAsync(_fixture, "Só no hub.md"));
     }
 }
 
@@ -84,18 +84,18 @@ public class SyncUnimportedHeadTests : IClassFixture<ApiFixture>
     public async Task Apply_WhenWorkspaceHeadWasNeverImported_KeepsExternalCommits()
     {
         var client = await TestClientFactory.CreateAuthorizedClientAsync(_fixture);
-        await SyncSteps.CreateNoteAsync(client, "Plan", "linha original");
+        await SyncSteps.CreateNoteAsync(client, "Plano", "linha original");
         await SyncSteps.SyncAsync(client);
 
         await SyncSteps.CommitOutsideTheHubAsync(
             _fixture,
-            notes => File.AppendAllTextAsync(Path.Combine(notes, "Plan.md"), "linha externa\n"));
+            notes => File.AppendAllTextAsync(Path.Combine(notes, "Plano.md"), "linha externa\n"));
         await _fixture.AdvanceApiWorkspaceWithoutImportingAsync();
 
         var plan = await SyncSteps.SyncAsync(client);
 
         Assert.Equal(nameof(SyncState.RemoteChanges), plan.State);
-        Assert.Contains("linha externa", await SyncSteps.ReadRemoteNoteAsync(_fixture, "Plan.md"));
+        Assert.Contains("linha externa", await SyncSteps.ReadRemoteNoteAsync(_fixture, "Plano.md"));
     }
 }
 
@@ -109,22 +109,22 @@ public class SyncUnimportedHeadBehindRemoteTests : IClassFixture<ApiFixture>
     public async Task Apply_WithNewerCommitsOnTopOfAnUnimportedHead_KeepsAllExternalCommits()
     {
         var client = await TestClientFactory.CreateAuthorizedClientAsync(_fixture);
-        await SyncSteps.CreateNoteAsync(client, "Plan", "linha original");
+        await SyncSteps.CreateNoteAsync(client, "Plano", "linha original");
         await SyncSteps.SyncAsync(client);
 
         await SyncSteps.CommitOutsideTheHubAsync(
             _fixture,
-            notes => File.AppendAllTextAsync(Path.Combine(notes, "Plan.md"), "linha externa\n"));
+            notes => File.AppendAllTextAsync(Path.Combine(notes, "Plano.md"), "linha externa\n"));
         await _fixture.AdvanceApiWorkspaceWithoutImportingAsync();
         await SyncSteps.CommitOutsideTheHubAsync(
             _fixture,
-            notes => File.WriteAllTextAsync(Path.Combine(notes, "Later.md"), "criada fora do hub\n"));
+            notes => File.WriteAllTextAsync(Path.Combine(notes, "Posterior.md"), "criada fora do hub\n"));
 
         var plan = await SyncSteps.SyncAsync(client);
 
         Assert.Equal(nameof(SyncState.RemoteChanges), plan.State);
-        Assert.Contains("linha externa", await SyncSteps.ReadRemoteNoteAsync(_fixture, "Plan.md"));
-        Assert.NotNull(await SyncSteps.ReadRemoteNoteAsync(_fixture, "Later.md"));
+        Assert.Contains("linha externa", await SyncSteps.ReadRemoteNoteAsync(_fixture, "Plano.md"));
+        Assert.NotNull(await SyncSteps.ReadRemoteNoteAsync(_fixture, "Posterior.md"));
     }
 }
 
@@ -143,15 +143,15 @@ public class SyncFreshWorkspaceConflictTests : IClassFixture<ApiFixture>
 
         await SyncSteps.CommitOutsideTheHubAsync(
             _fixture,
-            notes => File.WriteAllTextAsync(Path.Combine(notes, "Same.md"), "escrita fora do hub\n"));
-        await SyncSteps.CreateNoteAsync(client, "Same", "escrita no hub");
+            notes => File.WriteAllTextAsync(Path.Combine(notes, "Mesma.md"), "escrita fora do hub\n"));
+        await SyncSteps.CreateNoteAsync(client, "Mesma", "escrita no hub");
         _fixture.DiscardApiWorkspace();
 
         var preview = await SyncSteps.PreviewAsync(client);
         var apply = await client.PostAsJsonAsync("/sync/apply", new { fingerprint = preview.Fingerprint });
 
         Assert.Equal(HttpStatusCode.Conflict, apply.StatusCode);
-        Assert.Equal("escrita fora do hub\n", await SyncSteps.ReadRemoteNoteAsync(_fixture, "Same.md"));
+        Assert.Equal("escrita fora do hub\n", await SyncSteps.ReadRemoteNoteAsync(_fixture, "Mesma.md"));
     }
 }
 
@@ -171,7 +171,7 @@ public class SyncCollidingNamesTests : IClassFixture<ApiFixture>
 
         await SyncSteps.CommitOutsideTheHubAsync(
             _fixture,
-            notes => File.WriteAllTextAsync(Path.Combine(notes, "External.md"), "criada fora do hub\n"));
+            notes => File.WriteAllTextAsync(Path.Combine(notes, "Externa.md"), "criada fora do hub\n"));
         await SyncSteps.SyncAsync(client);
 
         var tree = await client.GetFromJsonAsync<List<Dictionary<string, object>>>("/notes/tree");
