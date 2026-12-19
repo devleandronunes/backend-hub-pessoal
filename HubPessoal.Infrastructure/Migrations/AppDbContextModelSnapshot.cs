@@ -150,6 +150,89 @@ namespace HubPessoal.Infrastructure.Migrations
                     b.ToTable("NoteFolders");
                 });
 
+            modelBuilder.Entity("HubPessoal.Domain.Entities.Occurrence", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<TimeOnly?>("EndTime")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<bool>("IsCancelled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<Guid?>("RoutineItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<TimeOnly?>("StartTime")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("TaskId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Date");
+
+                    b.HasIndex("TaskId");
+
+                    b.HasIndex("RoutineItemId", "Date")
+                        .IsUnique()
+                        .HasFilter("\"RoutineItemId\" IS NOT NULL");
+
+                    b.ToTable("Occurrences", t =>
+                        {
+                            t.HasCheckConstraint("CK_Occurrences_OneOff", "\"RoutineItemId\" IS NOT NULL OR (\"Name\" IS NOT NULL AND \"StartTime\" IS NOT NULL AND \"EndTime\" IS NOT NULL AND \"Kind\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Occurrences_Times", "\"StartTime\" IS NULL OR \"EndTime\" IS NULL OR \"StartTime\" < \"EndTime\"");
+                        });
+                });
+
+            modelBuilder.Entity("HubPessoal.Domain.Entities.OccurrenceActivity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsDone")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("OccurrenceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("TemplateId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OccurrenceId");
+
+                    b.ToTable("OccurrenceActivities");
+                });
+
             modelBuilder.Entity("HubPessoal.Domain.Entities.Routine", b =>
                 {
                     b.Property<Guid>("Id")
@@ -361,6 +444,28 @@ namespace HubPessoal.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("HubPessoal.Domain.Entities.Occurrence", b =>
+                {
+                    b.HasOne("HubPessoal.Domain.Entities.RoutineItem", null)
+                        .WithMany()
+                        .HasForeignKey("RoutineItemId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("HubPessoal.Domain.Entities.HubTask", null)
+                        .WithMany()
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("HubPessoal.Domain.Entities.OccurrenceActivity", b =>
+                {
+                    b.HasOne("HubPessoal.Domain.Entities.Occurrence", null)
+                        .WithMany("Activities")
+                        .HasForeignKey("OccurrenceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("HubPessoal.Domain.Entities.RoutineItem", b =>
                 {
                     b.HasOne("HubPessoal.Domain.Entities.Routine", null)
@@ -377,6 +482,11 @@ namespace HubPessoal.Infrastructure.Migrations
                         .HasForeignKey("SyncCommitId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("HubPessoal.Domain.Entities.Occurrence", b =>
+                {
+                    b.Navigation("Activities");
                 });
 
             modelBuilder.Entity("HubPessoal.Domain.Entities.Routine", b =>

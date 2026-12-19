@@ -20,6 +20,9 @@ public class HubTaskRepository : IHubTaskRepository
             .OrderByDescending(t => t.UpdatedAt)
             .ToListAsync();
 
+    public Task<List<HubTask>> GetByIdsAsync(IReadOnlyCollection<Guid> ids) =>
+        _context.Tasks.Where(t => ids.Contains(t.Id)).ToListAsync();
+
     public async Task AddAsync(HubTask task) => await _context.Tasks.AddAsync(task);
 
     public void Remove(HubTask task) => _context.Tasks.Remove(task);

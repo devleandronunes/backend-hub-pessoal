@@ -12,4 +12,13 @@ public static class DatabaseReset
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await db.Routines.ExecuteDeleteAsync();
     }
+
+    public static async Task ClearScheduleAsync(ApiFixture fixture)
+    {
+        using var scope = fixture.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await db.Occurrences.ExecuteDeleteAsync();
+        await db.Routines.ExecuteDeleteAsync();
+        await db.Tasks.ExecuteDeleteAsync();
+    }
 }

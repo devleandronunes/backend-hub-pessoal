@@ -8,15 +8,17 @@ public record RoutineResponse(
     DateOnly StartDate,
     DateOnly? EndDate,
     int ItemCount,
+    int OccurrenceCount,
     DateTime CreatedAt,
     DateTime UpdatedAt)
 {
-    public static RoutineResponse FromEntity(Routine routine) => new(
+    public static RoutineResponse FromEntity(Routine routine, int occurrenceCount) => new(
         routine.Id,
         routine.Name,
         routine.StartDate,
         routine.EndDate,
         routine.Items.Count,
+        occurrenceCount,
         routine.CreatedAt,
         routine.UpdatedAt);
 }

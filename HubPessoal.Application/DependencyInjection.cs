@@ -12,6 +12,7 @@ public static class DependencyInjection
         services.AddScoped<NoteFolderService>();
         services.AddScoped<HubTaskService>();
         services.AddScoped<RoutineService>();
+        services.AddScoped<ScheduleService>();
         services.AddScoped<SyncService>();
         return services;
     }

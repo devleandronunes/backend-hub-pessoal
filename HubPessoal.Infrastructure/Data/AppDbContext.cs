@@ -16,6 +16,8 @@ public class AppDbContext : DbContext
     public DbSet<Routine> Routines => Set<Routine>();
     public DbSet<RoutineItem> RoutineItems => Set<RoutineItem>();
     public DbSet<ActivityTemplate> ActivityTemplates => Set<ActivityTemplate>();
+    public DbSet<Occurrence> Occurrences => Set<Occurrence>();
+    public DbSet<OccurrenceActivity> OccurrenceActivities => Set<OccurrenceActivity>();
     public DbSet<SyncCommit> SyncCommits => Set<SyncCommit>();
     public DbSet<SyncCommitFile> SyncCommitFiles => Set<SyncCommitFile>();
 
@@ -100,6 +102,50 @@ public class AppDbContext : DbContext
         });
 
         modelBuilder.Entity<ActivityTemplate>(entity =>
+        {
+            entity.Property(a => a.Id).ValueGeneratedNever();
+            entity.Property(a => a.Title).HasMaxLength(120);
+        });
+
+        modelBuilder.Entity<Occurrence>(entity =>
+        {
+            entity.Property(o => o.Id).ValueGeneratedNever();
+            entity.Property(o => o.Name).HasMaxLength(120);
+            entity.Property(o => o.Kind).HasConversion<string>().HasMaxLength(20);
+            entity.Property(o => o.Status).HasConversion<string>().HasMaxLength(20);
+
+            entity.HasIndex(o => o.Date);
+            entity.HasIndex(o => new { o.RoutineItemId, o.Date })
+                .IsUnique()
+                .HasFilter("\"RoutineItemId\" IS NOT NULL");
+
+            entity.ToTable(t =>
+            {
+                t.HasCheckConstraint(
+                    "CK_Occurrences_OneOff",
+                    "\"RoutineItemId\" IS NOT NULL OR (\"Name\" IS NOT NULL AND \"StartTime\" IS NOT NULL AND \"EndTime\" IS NOT NULL AND \"Kind\" IS NOT NULL)");
+                t.HasCheckConstraint(
+                    "CK_Occurrences_Times",
+                    "\"StartTime\" IS NULL OR \"EndTime\" IS NULL OR \"StartTime\" < \"EndTime\"");
+            });
+
+            entity.HasOne<RoutineItem>()
+                .WithMany()
+                .HasForeignKey(o => o.RoutineItemId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne<HubTask>()
+                .WithMany()
+                .HasForeignKey(o => o.TaskId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasMany(o => o.Activities)
+                .WithOne()
+                .HasForeignKey(a => a.OccurrenceId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<OccurrenceActivity>(entity =>
         {
             entity.Property(a => a.Id).ValueGeneratedNever();
             entity.Property(a => a.Title).HasMaxLength(120);

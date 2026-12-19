@@ -33,6 +33,15 @@ public class RoutineRepository : IRoutineRepository
             .AsSplitQuery()
             .FirstOrDefaultAsync(r => r.StartDate <= day && (r.EndDate == null || r.EndDate >= day));
 
+    public Task<List<Routine>> GetOverlappingAsync(DateOnly rangeStart, DateOnly rangeEnd) =>
+        _context.Routines
+            .Include(r => r.Items)
+            .ThenInclude(i => i.Activities)
+            .AsSplitQuery()
+            .Where(r => r.StartDate <= rangeEnd && (r.EndDate == null || r.EndDate >= rangeStart))
+            .OrderBy(r => r.StartDate)
+            .ToListAsync();
+
     public Task<bool> HasOverlapAsync(DateOnly startDate, DateOnly? endDate, Guid? excludeId = null) =>
         _context.Routines.AnyAsync(r =>
             (excludeId == null || r.Id != excludeId) &&

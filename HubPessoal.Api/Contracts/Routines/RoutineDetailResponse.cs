@@ -7,15 +7,17 @@ public record RoutineDetailResponse(
     string Name,
     DateOnly StartDate,
     DateOnly? EndDate,
+    int OccurrenceCount,
     DateTime CreatedAt,
     DateTime UpdatedAt,
     List<RoutineItemResponse> Items)
 {
-    public static RoutineDetailResponse FromEntity(Routine routine) => new(
+    public static RoutineDetailResponse FromEntity(Routine routine, int occurrenceCount) => new(
         routine.Id,
         routine.Name,
         routine.StartDate,
         routine.EndDate,
+        occurrenceCount,
         routine.CreatedAt,
         routine.UpdatedAt,
         routine.Items
