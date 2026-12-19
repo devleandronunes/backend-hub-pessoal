@@ -12,6 +12,7 @@ public class AppDbContext : DbContext
     public DbSet<User> Users => Set<User>();
     public DbSet<NoteFolder> NoteFolders => Set<NoteFolder>();
     public DbSet<Note> Notes => Set<Note>();
+    public DbSet<HubTask> Tasks => Set<HubTask>();
     public DbSet<SyncCommit> SyncCommits => Set<SyncCommit>();
     public DbSet<SyncCommitFile> SyncCommitFiles => Set<SyncCommitFile>();
 
@@ -42,6 +43,22 @@ public class AppDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(n => n.FolderId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<HubTask>(entity =>
+        {
+            entity.ToTable("Tasks");
+
+            entity.Property(t => t.Title).HasMaxLength(200);
+            entity.Property(t => t.Description).HasMaxLength(4000);
+            entity.Property(t => t.Status).HasConversion<string>().HasMaxLength(20);
+
+            entity.HasIndex(t => t.Status);
+
+            entity.HasOne<Note>()
+                .WithMany()
+                .HasForeignKey(t => t.NoteId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<SyncCommit>(entity =>

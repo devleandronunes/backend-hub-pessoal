@@ -7,6 +7,7 @@ using HubPessoal.Api.Contracts;
 using HubPessoal.Api.Contracts.Folders;
 using HubPessoal.Api.Contracts.Notes;
 using HubPessoal.Api.Contracts.Sync;
+using HubPessoal.Api.Contracts.Tasks;
 using HubPessoal.Api.Filters;
 using HubPessoal.Api.Middlewares;
 using HubPessoal.Application;
@@ -83,6 +84,9 @@ builder.Services.AddScoped<IValidator<CreateNoteRequest>, CreateNoteRequestValid
 builder.Services.AddScoped<IValidator<UpdateNoteRequest>, UpdateNoteRequestValidator>();
 builder.Services.AddScoped<IValidator<CreateFolderRequest>, CreateFolderRequestValidator>();
 builder.Services.AddScoped<IValidator<RenameFolderRequest>, RenameFolderRequestValidator>();
+builder.Services.AddScoped<IValidator<CreateTaskRequest>, CreateTaskRequestValidator>();
+builder.Services.AddScoped<IValidator<UpdateTaskRequest>, UpdateTaskRequestValidator>();
+builder.Services.AddScoped<IValidator<ChangeTaskStatusRequest>, ChangeTaskStatusRequestValidator>();
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -315,6 +319,56 @@ notes.MapGet("/{id:guid}/export", async (Guid id, NoteService noteService) =>
     var bytes = System.Text.Encoding.UTF8.GetBytes(note.Content);
     return Results.File(bytes, "text/markdown", $"{note.Title}.md");
 }).WithSummary("Exporta uma nota como arquivo .md.");
+
+var tasks = app.MapGroup("/tasks").RequireAuthorization();
+
+tasks.MapGet("/", async (HubTaskService taskService) =>
+{
+    var allTasks = await taskService.GetAllAsync();
+    return Results.Ok(allTasks.Select(TaskResponse.FromEntity));
+}).WithSummary("Lista todas as tarefas.");
+
+tasks.MapGet("/{id:guid}", async (Guid id, HubTaskService taskService) =>
+{
+    var task = await taskService.GetByIdAsync(id);
+    return task is null ? Results.NotFound() : Results.Ok(TaskResponse.FromEntity(task));
+}).WithSummary("Retorna uma tarefa pelo id.");
+
+tasks.MapPost("/", async (CreateTaskRequest request, HubTaskService taskService) =>
+{
+    var (result, task) = await taskService.CreateAsync(request.Title, request.Description ?? string.Empty, request.NoteId);
+    return result switch
+    {
+        CreateHubTaskResult.Success => Results.Created($"/tasks/{task!.Id}", TaskResponse.FromEntity(task)),
+        CreateHubTaskResult.NoteNotFound => ApiProblems.BadRequest("task_note_not_found", "NoteId não existe."),
+        _ => ApiProblems.ServerError()
+    };
+}).AddEndpointFilter<ValidationFilter<CreateTaskRequest>>().WithSummary("Cria uma nova tarefa.");
+
+tasks.MapPut("/{id:guid}", async (Guid id, UpdateTaskRequest request, HubTaskService taskService) =>
+{
+    var (result, task) = await taskService.UpdateAsync(id, request.Title, request.Description ?? string.Empty, request.NoteId);
+    return result switch
+    {
+        UpdateHubTaskResult.Success => Results.Ok(TaskResponse.FromEntity(task!)),
+        UpdateHubTaskResult.NotFound => Results.NotFound(),
+        UpdateHubTaskResult.NoteNotFound => ApiProblems.BadRequest("task_note_not_found", "NoteId não existe."),
+        _ => ApiProblems.ServerError()
+    };
+}).AddEndpointFilter<ValidationFilter<UpdateTaskRequest>>().WithSummary("Atualiza título, descrição e nota vinculada de uma tarefa.");
+
+tasks.MapPatch("/{id:guid}/status", async (Guid id, ChangeTaskStatusRequest request, HubTaskService taskService) =>
+{
+    var status = Enum.Parse<HubTaskStatus>(request.Status, ignoreCase: true);
+    var task = await taskService.ChangeStatusAsync(id, status);
+    return task is null ? Results.NotFound() : Results.Ok(TaskResponse.FromEntity(task));
+}).AddEndpointFilter<ValidationFilter<ChangeTaskStatusRequest>>().WithSummary("Troca o status de uma tarefa.");
+
+tasks.MapDelete("/{id:guid}", async (Guid id, HubTaskService taskService) =>
+{
+    var deleted = await taskService.DeleteAsync(id);
+    return deleted ? Results.NoContent() : Results.NotFound();
+}).WithSummary("Remove uma tarefa.");
 
 var sync = app.MapGroup("/sync").RequireAuthorization();
 
