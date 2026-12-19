@@ -9,6 +9,7 @@ public interface IRoutineRepository
     Task<Routine?> GetActiveOnAsync(DateOnly day);
     Task<List<Routine>> GetOverlappingAsync(DateOnly rangeStart, DateOnly rangeEnd);
     Task<bool> HasOverlapAsync(DateOnly startDate, DateOnly? endDate, Guid? excludeId = null);
+    Task<List<string>> GetNamesAsync();
     Task<RoutineItem?> GetItemByIdAsync(Guid itemId);
     Task AddAsync(Routine routine);
     Task AddItemAsync(RoutineItem item);

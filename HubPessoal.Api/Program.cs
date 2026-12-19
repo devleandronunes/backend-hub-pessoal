@@ -97,6 +97,9 @@ builder.Services.AddScoped<IValidator<RoutineRequest>, RoutineRequestValidator>(
 builder.Services.AddScoped<IValidator<RoutineItemRequest>, RoutineItemRequestValidator>();
 builder.Services.AddScoped<IValidator<ChangeScheduleStatusRequest>, ChangeScheduleStatusRequestValidator>();
 builder.Services.AddScoped<IValidator<AddOccurrenceActivityRequest>, AddOccurrenceActivityRequestValidator>();
+builder.Services.AddScoped<IValidator<CreateScheduleItemRequest>, CreateScheduleItemRequestValidator>();
+builder.Services.AddScoped<IValidator<UpdateScheduleItemRequest>, UpdateScheduleItemRequestValidator>();
+builder.Services.AddScoped<IValidator<PreviewScheduleEditRequest>, PreviewScheduleEditRequestValidator>();
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -482,6 +485,23 @@ static IResult ScheduleOutcome(
         _ => ApiProblems.ServerError()
     };
 
+static IResult ScheduleEditFailure(ScheduleEditResult result) =>
+    result switch
+    {
+        ScheduleEditResult.NoActiveRoutine => ApiProblems.BadRequest("no_active_routine", "Não há rotina vigente na data informada."),
+        ScheduleEditResult.ItemNotFound => Results.NotFound(),
+        ScheduleEditResult.TaskNotFound => ApiProblems.BadRequest("occurrence_task_not_found", "TaskId não existe."),
+        ScheduleEditResult.TaskNotAllowedForKind => ApiProblems.BadRequest("task_not_allowed_for_kind", "Somente itens do tipo Task aceitam tarefa."),
+        ScheduleEditResult.DaysNotEditableForOneDay => ApiProblems.BadRequest("days_not_editable_for_one_day", "Os dias da semana não mudam em Só este dia."),
+        ScheduleEditResult.KindNotEditableForOneDay => ApiProblems.BadRequest("kind_not_editable_for_one_day", "O tipo do item não muda em Só este dia."),
+        ScheduleEditResult.ActivitiesNotEditableForOneDay => ApiProblems.BadRequest("activities_not_editable_for_one_day", "As atividades-modelo não mudam em Só este dia."),
+        ScheduleEditResult.OneOffRequiresOnlyThisDay => ApiProblems.BadRequest("one_off_requires_only_this_day", "Um item avulso só aceita o escopo Só este dia."),
+        _ => ApiProblems.ServerError()
+    };
+
+static async Task<ScheduleDayResponse> ResolveDayAsync(DateOnly date, ScheduleService scheduleService) =>
+    ScheduleDayResponse.FromView((await scheduleService.GetWindowAsync(date, date)).Single());
+
 var schedule = app.MapGroup("/schedule").RequireAuthorization();
 
 schedule.MapGet("/", async (DateOnly? from, DateOnly? to, ScheduleService scheduleService) =>
@@ -519,6 +539,61 @@ schedule.MapPost("/{date}/items/{itemId:guid}/activities", async (DateOnly date,
     var (result, item) = await scheduleService.AddActivityAsync(date, itemId, request.Title);
     return ScheduleOutcome(result, item, body => Results.Created($"/schedule/{date:yyyy-MM-dd}/items/{itemId}", body));
 }).AddEndpointFilter<ValidationFilter<AddOccurrenceActivityRequest>>().WithSummary("Adiciona uma atividade extra a um item em um dia.");
+
+schedule.MapPost("/items", async (CreateScheduleItemRequest request, ScheduleEditService editService, ScheduleService scheduleService) =>
+{
+    var outcome = await editService.ExecuteAsync(request.ToCommand());
+    if (outcome.Result != ScheduleEditResult.Success)
+    {
+        return ScheduleEditFailure(outcome.Result);
+    }
+
+    var day = await ResolveDayAsync(request.Date, scheduleService);
+    return Results.Created($"/schedule?from={request.Date:yyyy-MM-dd}&to={request.Date:yyyy-MM-dd}", day);
+}).AddEndpointFilter<ValidationFilter<CreateScheduleItemRequest>>().WithSummary("Cria um item escolhendo onde a mudança vale: só este dia, deste dia em diante ou toda a rotina.");
+
+schedule.MapPut("/{date}/items/{itemId:guid}", async (DateOnly date, Guid itemId, UpdateScheduleItemRequest request, ScheduleEditService editService, ScheduleService scheduleService) =>
+{
+    var outcome = await editService.ExecuteAsync(request.ToCommand(date, itemId));
+    if (outcome.Result != ScheduleEditResult.Success)
+    {
+        return ScheduleEditFailure(outcome.Result);
+    }
+
+    return Results.Ok(await ResolveDayAsync(date, scheduleService));
+}).AddEndpointFilter<ValidationFilter<UpdateScheduleItemRequest>>().WithSummary("Edita um item escolhendo onde a mudança vale: só este dia, deste dia em diante ou toda a rotina.");
+
+schedule.MapDelete("/{date}/items/{itemId:guid}", async (DateOnly date, Guid itemId, string? scope, string? newRoutineName, ScheduleEditService editService) =>
+{
+    if (!ScheduleEditRules.IsScope(scope))
+    {
+        return ApiProblems.BadRequest("schedule_invalid_scope", "O escopo deve ser OnlyThisDay, FromThisDay ou WholeRoutine.");
+    }
+
+    var command = new ScheduleEditCommand(
+        ScheduleEditAction.Delete,
+        date,
+        Enum.Parse<ScheduleEditScope>(scope!, ignoreCase: true),
+        itemId,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        newRoutineName);
+    var outcome = await editService.ExecuteAsync(command);
+    return outcome.Result == ScheduleEditResult.Success ? Results.NoContent() : ScheduleEditFailure(outcome.Result);
+}).WithSummary("Remove um item escolhendo onde a mudança vale: só este dia, deste dia em diante ou toda a rotina.");
+
+schedule.MapPost("/preview", async (PreviewScheduleEditRequest request, ScheduleEditService editService) =>
+{
+    var outcome = await editService.ExecuteAsync(request.ToCommand(), dryRun: true);
+    return outcome.Result == ScheduleEditResult.Success
+        ? Results.Ok(ScheduleEditSummaryResponse.FromSummary(outcome.Summary!))
+        : ScheduleEditFailure(outcome.Result);
+}).AddEndpointFilter<ValidationFilter<PreviewScheduleEditRequest>>().WithSummary("Mostra o que a mudança faria, sem gravar nada.");
 
 var occurrences = app.MapGroup("/occurrences").RequireAuthorization();
 

@@ -48,6 +48,9 @@ public class RoutineRepository : IRoutineRepository
             (endDate == null || r.StartDate <= endDate) &&
             (r.EndDate == null || r.EndDate >= startDate));
 
+    public Task<List<string>> GetNamesAsync() =>
+        _context.Routines.Select(r => r.Name).ToListAsync();
+
     public Task<RoutineItem?> GetItemByIdAsync(Guid itemId) =>
         _context.RoutineItems
             .Include(i => i.Activities)

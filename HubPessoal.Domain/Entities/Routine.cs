@@ -38,6 +38,12 @@ public class Routine
         UpdatedAt = DateTime.UtcNow;
     }
 
+    public void EndOn(DateOnly endDate)
+    {
+        EndDate = endDate;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
     public Routine Duplicate(
         string name,
         DateOnly startDate,

@@ -49,7 +49,17 @@ public class OccurrenceRepository : IOccurrenceRepository
          select new TaskTrail(occurrence.Date, occurrence.TaskId!.Value))
         .FirstOrDefaultAsync();
 
+    public Task<List<Occurrence>> GetFromDateForItemsAsync(IReadOnlyCollection<Guid> routineItemIds, DateOnly since) =>
+        _context.Occurrences
+            .Where(o => o.RoutineItemId != null && routineItemIds.Contains(o.RoutineItemId.Value) && o.Date >= since)
+            .ToListAsync();
+
+    public Task<int> CountByItemAsync(Guid routineItemId) =>
+        _context.Occurrences.CountAsync(o => o.RoutineItemId == routineItemId);
+
     public async Task AddAsync(Occurrence occurrence) => await _context.Occurrences.AddAsync(occurrence);
+
+    public void Remove(Occurrence occurrence) => _context.Occurrences.Remove(occurrence);
 
     public Task SaveChangesAsync() => _context.SaveChangesAsync();
 }

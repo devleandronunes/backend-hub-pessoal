@@ -10,6 +10,9 @@ public interface IOccurrenceRepository
     Task<Occurrence?> GetByItemAndDateAsync(Guid routineItemId, DateOnly day);
     Task<List<Occurrence>> GetByDateRangeAsync(DateOnly rangeStart, DateOnly rangeEnd);
     Task<TaskTrail?> GetLatestTaskTrailAsync(string itemName, DateOnly before);
+    Task<List<Occurrence>> GetFromDateForItemsAsync(IReadOnlyCollection<Guid> routineItemIds, DateOnly since);
+    Task<int> CountByItemAsync(Guid routineItemId);
     Task AddAsync(Occurrence occurrence);
+    void Remove(Occurrence occurrence);
     Task SaveChangesAsync();
 }
