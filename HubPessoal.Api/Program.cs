@@ -6,9 +6,11 @@ using FluentValidation;
 using HubPessoal.Api.Contracts;
 using HubPessoal.Api.Contracts.Folders;
 using HubPessoal.Api.Contracts.Notes;
+using HubPessoal.Api.Contracts.Routines;
 using HubPessoal.Api.Contracts.Sync;
 using HubPessoal.Api.Contracts.Tasks;
 using HubPessoal.Api.Filters;
+using HubPessoal.Api.Json;
 using HubPessoal.Api.Middlewares;
 using HubPessoal.Application;
 using HubPessoal.Application.Interfaces;
@@ -63,6 +65,9 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new TimeOnlyJsonConverter()));
+
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
@@ -87,6 +92,8 @@ builder.Services.AddScoped<IValidator<RenameFolderRequest>, RenameFolderRequestV
 builder.Services.AddScoped<IValidator<CreateTaskRequest>, CreateTaskRequestValidator>();
 builder.Services.AddScoped<IValidator<UpdateTaskRequest>, UpdateTaskRequestValidator>();
 builder.Services.AddScoped<IValidator<ChangeTaskStatusRequest>, ChangeTaskStatusRequestValidator>();
+builder.Services.AddScoped<IValidator<RoutineRequest>, RoutineRequestValidator>();
+builder.Services.AddScoped<IValidator<RoutineItemRequest>, RoutineItemRequestValidator>();
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -369,6 +376,86 @@ tasks.MapDelete("/{id:guid}", async (Guid id, HubTaskService taskService) =>
     var deleted = await taskService.DeleteAsync(id);
     return deleted ? Results.NoContent() : Results.NotFound();
 }).WithSummary("Remove uma tarefa.");
+
+var routines = app.MapGroup("/routines").RequireAuthorization();
+
+routines.MapGet("/", async (RoutineService routineService) =>
+{
+    var allRoutines = await routineService.GetAllAsync();
+    return Results.Ok(allRoutines.Select(RoutineResponse.FromEntity));
+}).WithSummary("Lista as rotinas, da mais recente para a mais antiga.");
+
+routines.MapGet("/{id:guid}", async (Guid id, RoutineService routineService) =>
+{
+    var routine = await routineService.GetByIdAsync(id);
+    return routine is null ? Results.NotFound() : Results.Ok(RoutineDetailResponse.FromEntity(routine));
+}).WithSummary("Retorna uma rotina com seus itens e atividades-modelo.");
+
+routines.MapPost("/", async (RoutineRequest request, RoutineService routineService) =>
+{
+    var (result, routine) = await routineService.CreateAsync(request.Name, request.StartDate, request.EndDate);
+    return result switch
+    {
+        CreateRoutineResult.Success => Results.Created($"/routines/{routine!.Id}", RoutineResponse.FromEntity(routine)),
+        CreateRoutineResult.Overlap => ApiProblems.BadRequest("routine_overlap", "O período informado se sobrepõe a outra rotina."),
+        _ => ApiProblems.ServerError()
+    };
+}).AddEndpointFilter<ValidationFilter<RoutineRequest>>().WithSummary("Cria uma rotina com vigência.");
+
+routines.MapPut("/{id:guid}", async (Guid id, RoutineRequest request, RoutineService routineService) =>
+{
+    var (result, routine) = await routineService.UpdateAsync(id, request.Name, request.StartDate, request.EndDate);
+    return result switch
+    {
+        UpdateRoutineResult.Success => Results.Ok(RoutineResponse.FromEntity(routine!)),
+        UpdateRoutineResult.NotFound => Results.NotFound(),
+        UpdateRoutineResult.Overlap => ApiProblems.BadRequest("routine_overlap", "O período informado se sobrepõe a outra rotina."),
+        _ => ApiProblems.ServerError()
+    };
+}).AddEndpointFilter<ValidationFilter<RoutineRequest>>().WithSummary("Atualiza nome e vigência de uma rotina.");
+
+routines.MapPost("/{id:guid}/duplicate", async (Guid id, RoutineRequest request, RoutineService routineService) =>
+{
+    var (result, copy) = await routineService.DuplicateAsync(id, request.Name, request.StartDate, request.EndDate);
+    return result switch
+    {
+        DuplicateRoutineResult.Success => Results.Created($"/routines/{copy!.Id}", RoutineDetailResponse.FromEntity(copy)),
+        DuplicateRoutineResult.NotFound => Results.NotFound(),
+        DuplicateRoutineResult.Overlap => ApiProblems.BadRequest("routine_overlap", "O período informado se sobrepõe a outra rotina."),
+        _ => ApiProblems.ServerError()
+    };
+}).AddEndpointFilter<ValidationFilter<RoutineRequest>>().WithSummary("Duplica uma rotina com itens e atividades-modelo.");
+
+routines.MapDelete("/{id:guid}", async (Guid id, RoutineService routineService) =>
+{
+    var deleted = await routineService.DeleteAsync(id);
+    return deleted ? Results.NoContent() : Results.NotFound();
+}).WithSummary("Remove uma rotina, seus itens e atividades-modelo.");
+
+routines.MapPost("/{id:guid}/items", async (Guid id, RoutineItemRequest request, RoutineService routineService) =>
+{
+    var (result, item) = await routineService.CreateItemAsync(id, request.ToInput());
+    return result switch
+    {
+        CreateRoutineItemResult.Success => Results.Created($"/routines/{id}", RoutineItemResponse.FromEntity(item!)),
+        CreateRoutineItemResult.RoutineNotFound => Results.NotFound(),
+        _ => ApiProblems.ServerError()
+    };
+}).AddEndpointFilter<ValidationFilter<RoutineItemRequest>>().WithSummary("Cria um item na rotina.");
+
+var routineItems = app.MapGroup("/routine-items").RequireAuthorization();
+
+routineItems.MapPut("/{id:guid}", async (Guid id, RoutineItemRequest request, RoutineService routineService) =>
+{
+    var item = await routineService.UpdateItemAsync(id, request.ToInput());
+    return item is null ? Results.NotFound() : Results.Ok(RoutineItemResponse.FromEntity(item));
+}).AddEndpointFilter<ValidationFilter<RoutineItemRequest>>().WithSummary("Atualiza um item da rotina e suas atividades-modelo.");
+
+routineItems.MapDelete("/{id:guid}", async (Guid id, RoutineService routineService) =>
+{
+    var deleted = await routineService.DeleteItemAsync(id);
+    return deleted ? Results.NoContent() : Results.NotFound();
+}).WithSummary("Remove um item da rotina.");
 
 var sync = app.MapGroup("/sync").RequireAuthorization();
 

@@ -13,6 +13,9 @@ public class AppDbContext : DbContext
     public DbSet<NoteFolder> NoteFolders => Set<NoteFolder>();
     public DbSet<Note> Notes => Set<Note>();
     public DbSet<HubTask> Tasks => Set<HubTask>();
+    public DbSet<Routine> Routines => Set<Routine>();
+    public DbSet<RoutineItem> RoutineItems => Set<RoutineItem>();
+    public DbSet<ActivityTemplate> ActivityTemplates => Set<ActivityTemplate>();
     public DbSet<SyncCommit> SyncCommits => Set<SyncCommit>();
     public DbSet<SyncCommitFile> SyncCommitFiles => Set<SyncCommitFile>();
 
@@ -59,6 +62,47 @@ public class AppDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(t => t.NoteId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<Routine>(entity =>
+        {
+            entity.Property(r => r.Id).ValueGeneratedNever();
+            entity.Property(r => r.Name).HasMaxLength(80);
+
+            entity.HasIndex(r => new { r.StartDate, r.EndDate });
+
+            entity.ToTable(t => t.HasCheckConstraint(
+                "CK_Routines_Period",
+                "\"EndDate\" IS NULL OR \"EndDate\" >= \"StartDate\""));
+
+            entity.HasMany(r => r.Items)
+                .WithOne()
+                .HasForeignKey(i => i.RoutineId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<RoutineItem>(entity =>
+        {
+            entity.Property(i => i.Id).ValueGeneratedNever();
+            entity.Property(i => i.Name).HasMaxLength(120);
+            entity.Property(i => i.Kind).HasConversion<string>().HasMaxLength(20);
+
+            entity.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_RoutineItems_Times", "\"StartTime\" < \"EndTime\"");
+                t.HasCheckConstraint("CK_RoutineItems_DaysOfWeek", "\"DaysOfWeek\" BETWEEN 1 AND 127");
+            });
+
+            entity.HasMany(i => i.Activities)
+                .WithOne()
+                .HasForeignKey(a => a.RoutineItemId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ActivityTemplate>(entity =>
+        {
+            entity.Property(a => a.Id).ValueGeneratedNever();
+            entity.Property(a => a.Title).HasMaxLength(120);
         });
 
         modelBuilder.Entity<SyncCommit>(entity =>

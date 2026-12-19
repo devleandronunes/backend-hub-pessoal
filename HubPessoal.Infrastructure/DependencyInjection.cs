@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddScoped<INoteRepository, NoteRepository>();
         services.AddScoped<INoteFolderRepository, NoteFolderRepository>();
         services.AddScoped<IHubTaskRepository, HubTaskRepository>();
+        services.AddScoped<IRoutineRepository, RoutineRepository>();
         services.AddSingleton<IPasswordHasher, Argon2PasswordHasher>();
         services.AddScoped<ITokenService, JwtTokenService>();
         services.AddSingleton<IGitClient, GitClient>();

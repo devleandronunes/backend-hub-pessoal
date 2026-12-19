@@ -23,6 +23,29 @@ namespace HubPessoal.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("HubPessoal.Domain.Entities.ActivityTemplate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("RoutineItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoutineItemId");
+
+                    b.ToTable("ActivityTemplates");
+                });
+
             modelBuilder.Entity("HubPessoal.Domain.Entities.HubTask", b =>
                 {
                     b.Property<Guid>("Id")
@@ -125,6 +148,77 @@ namespace HubPessoal.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("NoteFolders");
+                });
+
+            modelBuilder.Entity("HubPessoal.Domain.Entities.Routine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly?>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StartDate", "EndDate");
+
+                    b.ToTable("Routines", t =>
+                        {
+                            t.HasCheckConstraint("CK_Routines_Period", "\"EndDate\" IS NULL OR \"EndDate\" >= \"StartDate\"");
+                        });
+                });
+
+            modelBuilder.Entity("HubPessoal.Domain.Entities.RoutineItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("DaysOfWeek")
+                        .HasColumnType("integer");
+
+                    b.Property<TimeOnly>("EndTime")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<Guid>("RoutineId")
+                        .HasColumnType("uuid");
+
+                    b.Property<TimeOnly>("StartTime")
+                        .HasColumnType("time without time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoutineId");
+
+                    b.ToTable("RoutineItems", t =>
+                        {
+                            t.HasCheckConstraint("CK_RoutineItems_DaysOfWeek", "\"DaysOfWeek\" BETWEEN 1 AND 127");
+
+                            t.HasCheckConstraint("CK_RoutineItems_Times", "\"StartTime\" < \"EndTime\"");
+                        });
                 });
 
             modelBuilder.Entity("HubPessoal.Domain.Entities.SyncCommit", b =>
@@ -234,6 +328,15 @@ namespace HubPessoal.Infrastructure.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("HubPessoal.Domain.Entities.ActivityTemplate", b =>
+                {
+                    b.HasOne("HubPessoal.Domain.Entities.RoutineItem", null)
+                        .WithMany("Activities")
+                        .HasForeignKey("RoutineItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("HubPessoal.Domain.Entities.HubTask", b =>
                 {
                     b.HasOne("HubPessoal.Domain.Entities.Note", null)
@@ -258,6 +361,15 @@ namespace HubPessoal.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("HubPessoal.Domain.Entities.RoutineItem", b =>
+                {
+                    b.HasOne("HubPessoal.Domain.Entities.Routine", null)
+                        .WithMany("Items")
+                        .HasForeignKey("RoutineId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("HubPessoal.Domain.Entities.SyncCommitFile", b =>
                 {
                     b.HasOne("HubPessoal.Domain.Entities.SyncCommit", null)
@@ -265,6 +377,16 @@ namespace HubPessoal.Infrastructure.Migrations
                         .HasForeignKey("SyncCommitId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("HubPessoal.Domain.Entities.Routine", b =>
+                {
+                    b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("HubPessoal.Domain.Entities.RoutineItem", b =>
+                {
+                    b.Navigation("Activities");
                 });
 
             modelBuilder.Entity("HubPessoal.Domain.Entities.SyncCommit", b =>
