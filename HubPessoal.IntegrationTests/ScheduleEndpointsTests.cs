@@ -44,7 +44,7 @@ public class ScheduleEndpointsTests : IClassFixture<ApiFixture>
         Assert.Equal("Todo", study.GetProperty("status").GetString());
         Assert.Equal(JsonValueKind.Null, study.GetProperty("task").ValueKind);
         Assert.Equal(JsonValueKind.Null, study.GetProperty("suggestedTask").ValueKind);
-        Assert.Equal(JsonValueKind.Null, study.GetProperty("activities").ValueKind);
+        Assert.Equal(0, study.GetProperty("activities").GetArrayLength());
         Assert.Equal(JsonValueKind.Null, study.GetProperty("occurrenceId").ValueKind);
         Assert.False(study.GetProperty("isOneOff").GetBoolean());
 
@@ -302,6 +302,21 @@ public class ScheduleEndpointsTests : IClassFixture<ApiFixture>
         Assert.Equal(4, item.GetProperty("activities").GetArrayLength());
         var thursday = await GetItemAsync(client, "2026-12-17", workId);
         Assert.Equal(3, thursday.GetProperty("activities").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task AddActivity_OnATaskItem_AddsAnExtraActivityToThatDayOnly()
+    {
+        var (client, _, studyId, _) = await SeedAsync();
+
+        var response = await client.PostAsJsonAsync($"/schedule/2026-12-18/items/{studyId}/activities", new { title = "Ligar para o banco" });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var item = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var activity = Assert.Single(item.GetProperty("activities").EnumerateArray());
+        Assert.True(activity.GetProperty("isExtra").GetBoolean());
+        var thursday = await GetItemAsync(client, "2026-12-17", studyId);
+        Assert.Equal(0, thursday.GetProperty("activities").GetArrayLength());
     }
 
     [Fact]

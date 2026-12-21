@@ -39,15 +39,17 @@ public static class ScheduleResolver
 
     private static ResolvedItem ResolveRoutineItem(RoutineItem item, Occurrence? occurrence)
     {
-        IReadOnlyList<ResolvedActivity>? activities = null;
-        if (item.Kind == RoutineItemKind.Activities)
+        IReadOnlyList<ResolvedActivity> activities;
+        if (item.Kind == RoutineItemKind.Activities && occurrence is null)
         {
-            activities = occurrence is not null
-                ? FromOccurrence(occurrence)
-                : item.Activities
-                    .OrderBy(a => a.Position)
-                    .Select(a => new ResolvedActivity(a.Id, a.Title, false, a.Position, false))
-                    .ToList();
+            activities = item.Activities
+                .OrderBy(a => a.Position)
+                .Select(a => new ResolvedActivity(a.Id, a.Title, false, a.Position, false))
+                .ToList();
+        }
+        else
+        {
+            activities = occurrence is not null ? FromOccurrence(occurrence) : [];
         }
 
         var isOverridden = occurrence is not null
@@ -80,7 +82,7 @@ public static class ScheduleResolver
             kind,
             occurrence.Status,
             occurrence.TaskId,
-            kind == RoutineItemKind.Activities ? FromOccurrence(occurrence) : null,
+            FromOccurrence(occurrence),
             IsOneOff: true,
             IsOverridden: false);
     }

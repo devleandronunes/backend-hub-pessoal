@@ -17,7 +17,7 @@ public record ScheduleItemResponse(
     string Status,
     TaskResponse? Task,
     TaskResponse? SuggestedTask,
-    List<ScheduleActivityResponse>? Activities,
+    List<ScheduleActivityResponse> Activities,
     bool IsOneOff,
     bool IsOverridden)
 {
@@ -31,7 +31,7 @@ public record ScheduleItemResponse(
         view.Item.Status.ToString(),
         view.Task is null ? null : TaskResponse.FromEntity(view.Task),
         view.SuggestedTask is null ? null : TaskResponse.FromEntity(view.SuggestedTask),
-        view.Item.Activities?
+        view.Item.Activities
             .Select(a => new ScheduleActivityResponse(a.Id, a.Title, a.IsDone, a.Position, a.IsExtra))
             .ToList(),
         view.Item.IsOneOff,

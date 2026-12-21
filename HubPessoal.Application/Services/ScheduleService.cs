@@ -108,11 +108,6 @@ public class ScheduleService
             return (ScheduleOperationResult.ItemNotFound, null);
         }
 
-        if (target.Kind != RoutineItemKind.Activities)
-        {
-            return (ScheduleOperationResult.NotAllowedForKind, null);
-        }
-
         var activity = target.Occurrence.FindActivity(activityId);
         if (activity is null)
         {
@@ -131,11 +126,6 @@ public class ScheduleService
         if (target is null)
         {
             return (ScheduleOperationResult.ItemNotFound, null);
-        }
-
-        if (target.Kind != RoutineItemKind.Activities)
-        {
-            return (ScheduleOperationResult.NotAllowedForKind, null);
         }
 
         target.Occurrence.AddActivity(title);

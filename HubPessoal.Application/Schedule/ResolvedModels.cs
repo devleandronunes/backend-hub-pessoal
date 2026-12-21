@@ -13,7 +13,7 @@ public record ResolvedItem(
     RoutineItemKind Kind,
     HubTaskStatus Status,
     Guid? TaskId,
-    IReadOnlyList<ResolvedActivity>? Activities,
+    IReadOnlyList<ResolvedActivity> Activities,
     bool IsOneOff,
     bool IsOverridden);
 

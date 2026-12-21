@@ -76,7 +76,7 @@ public class ScheduleResolverTests
         Assert.Equal(_study.Id, item.ItemId);
         Assert.False(item.IsOverridden);
         Assert.False(item.IsOneOff);
-        Assert.Null(item.Activities);
+        Assert.Empty(item.Activities);
     }
 
     [Fact]

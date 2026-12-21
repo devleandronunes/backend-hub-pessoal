@@ -350,11 +350,15 @@ public class ScheduleServiceTests
     }
 
     [Fact]
-    public async Task SetActivityDoneAsync_OnATaskItem_ReturnsNotAllowedForKind()
+    public async Task SetActivityDoneAsync_OnATaskItemExtraActivity_MarksItDone()
     {
-        var (result, _) = await _sut.SetActivityDoneAsync(Friday, _study.Id, Guid.NewGuid(), true);
+        var (_, added) = await _sut.AddActivityAsync(Friday, _study.Id, "Ligar para o banco");
+        var extra = added!.Item.Activities[0];
 
-        Assert.Equal(ScheduleOperationResult.NotAllowedForKind, result);
+        var (result, item) = await _sut.SetActivityDoneAsync(Friday, _study.Id, extra.Id, true);
+
+        Assert.Equal(ScheduleOperationResult.Success, result);
+        Assert.True(item!.Item.Activities[0].IsDone);
     }
 
     [Fact]
@@ -369,11 +373,15 @@ public class ScheduleServiceTests
     }
 
     [Fact]
-    public async Task AddActivityAsync_OnATaskItem_ReturnsNotAllowedForKind()
+    public async Task AddActivityAsync_OnATaskItem_AddsAnExtraActivityToThatDayOnly()
     {
-        var (result, _) = await _sut.AddActivityAsync(Friday, _study.Id, "Extra");
+        var (result, item) = await _sut.AddActivityAsync(Friday, _study.Id, "Ligar para o banco");
 
-        Assert.Equal(ScheduleOperationResult.NotAllowedForKind, result);
+        Assert.Equal(ScheduleOperationResult.Success, result);
+        var activity = Assert.Single(item!.Item.Activities);
+        Assert.Equal("Ligar para o banco", activity.Title);
+        Assert.True(activity.IsExtra);
+        Assert.Empty(_study.Activities);
     }
 
     [Fact]
